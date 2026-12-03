@@ -1,0 +1,18 @@
+# Native build artifacts & compiler caches (reproducible via CMake or scripts/build_core.ps1)
+build/
+*.exe
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+
+# Node dependencies (reproducible via npm install in web/)
+web/node_modules/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
