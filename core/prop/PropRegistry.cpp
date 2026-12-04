@@ -70,6 +70,8 @@ bool RocketProp::use(GameWorld& world, const PropTarget& target) {
                 fev.fruit    = taken.id;
                 fev.fromCell = cid;
                 fev.color    = taken.color;
+                fev.propType = PropType::Rocket;
+                fev.viaProp  = true;
                 fev.duration = world.timing().rocketBlastTime;
                 world.events().post(fev);
             }
@@ -92,6 +94,8 @@ bool RocketProp::use(GameWorld& world, const PropTarget& target) {
     lev.car       = car->id;
     lev.color     = car->color;
     lev.slotIndex = freedSlot;
+    lev.propType  = PropType::Rocket;
+    lev.viaProp   = true;
     lev.duration  = world.timing().rocketBlastTime;
     world.events().post(lev);
 

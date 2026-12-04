@@ -15,11 +15,18 @@ interface FlyingFruit {
   startX: number;
   startY: number;
   targetCarId: number;
+  trackLiveCar: boolean;
   lastTargetX: number;
   lastTargetY: number;
   elapsed: number;
   duration: number;
   size: number;
+}
+
+export interface ExitOriginInfo {
+  pt: Point;
+  fromSlot: boolean;
+  dir: Dir;
 }
 
 interface RefillAnim {
@@ -102,7 +109,7 @@ export class EffectLayer {
   private bumps = new Map<number, BumpAnim>();
   private rockets: RocketStrike[] = [];
   private ufoBeams = new Map<number, UfoBeam>();
-  private exitOrigins = new Map<number, Point>();
+  private exitOrigins = new Map<number, ExitOriginInfo>();
   private slotFlashTimer = 0;
   private shuffleAnimTimer = 0;
 
@@ -119,12 +126,16 @@ export class EffectLayer {
     this.shuffleAnimTimer = 0;
   }
 
-  recordExitOrigin(carId: number, pt: Point): void {
-    this.exitOrigins.set(carId, pt);
+  recordExitOrigin(carId: number, pt: Point, fromSlot = false, dir: Dir = Dir.Up): void {
+    this.exitOrigins.set(carId, { pt, fromSlot, dir });
+  }
+
+  getExitOriginInfo(carId: number): ExitOriginInfo | undefined {
+    return this.exitOrigins.get(carId);
   }
 
   getExitOrigin(carId: number): Point | undefined {
-    return this.exitOrigins.get(carId);
+    return this.exitOrigins.get(carId)?.pt;
   }
 
   getSlotFlashAlpha(): number {
@@ -187,11 +198,11 @@ export class EffectLayer {
         const prevCar = prevSnap?.cars.find((c) => c.id === ev.car);
         const currCar = currSnap.cars.find((c) => c.id === ev.car);
         if (prevCar) {
-          const origin =
-            prevCar.slot >= 0 && prevCar.state === 3
-              ? mapper.slotCenter(prevCar.slot)
-              : mapper.parkingCarCenter(prevCar);
-          this.exitOrigins.set(ev.car, origin);
+          const fromSlot = prevCar.slot >= 0 && prevCar.state === 3;
+          const origin = fromSlot
+            ? mapper.slotCenter(prevCar.slot)
+            : mapper.parkingCarCenter(prevCar);
+          this.exitOrigins.set(ev.car, { pt: origin, fromSlot, dir: prevCar.dir });
         }
         if (currCar?.ufo) {
           this.ufoBeams.set(ev.car, { carId: ev.car, elapsed: 0, duration: ev.duration || 0.55 });
@@ -207,30 +218,46 @@ export class EffectLayer {
 
       case EventType.FruitCollected: {
         const cell = currSnap.cells[ev.fromCell];
-        const car = currSnap.cars.find((c) => c.id === ev.car);
+        const currCar = currSnap.cars.find((c) => c.id === ev.car);
+        const prevCar = prevSnap?.cars.find((c) => c.id === ev.car);
         if (cell) {
           const start = mapper.logicToScreen(cell.x, cell.y);
-          const target = car
-            ? mapper.logicToScreen(car.tx, car.ty)
-            : { x: mapper.originX, y: mapper.originY };
+          let target: Point;
+          if (ev.viaProp) {
+            // Rocket-blasted fruit flies toward the actual rocket-struck car (parking stall or slot),
+            // never to the unused track ramp coordinate (-5.4, 3.55).
+            if (prevCar) {
+              target =
+                prevCar.state === 3 && prevCar.slot >= 0
+                  ? mapper.slotCenter(prevCar.slot)
+                  : mapper.parkingCarCenter(prevCar);
+            } else {
+              target = start;
+            }
+          } else {
+            target = currCar
+              ? mapper.logicToScreen(currCar.tx, currCar.ty)
+              : { x: mapper.originX, y: mapper.originY };
+          }
           const size = mapper.fruitBasePx(currSnap.sectors) * cell.scale;
           this.flyingFruits.push({
             color: ev.color,
             startX: start.x,
             startY: start.y,
             targetCarId: ev.car,
+            trackLiveCar: !ev.viaProp,
             lastTargetX: target.x,
             lastTargetY: target.y,
             elapsed: 0,
             duration: Math.max(0.16, ev.duration || 0.24),
             size
           });
-          this.spawnBurst(start.x, start.y, skin.colorHex(ev.color), 7, 'circle');
+          this.spawnBurst(start.x, start.y, ev.viaProp ? '#ff7b39' : skin.colorHex(ev.color), 7, ev.viaProp ? 'star' : 'circle');
           this.texts.push({
-            text: '+1',
+            text: ev.viaProp ? 'BOOM!' : '+1',
             x: start.x,
             y: start.y - 6,
-            color: skin.colorHex(ev.color),
+            color: ev.viaProp ? '#ff6b35' : skin.colorHex(ev.color),
             elapsed: 0,
             life: 0.52
           });
@@ -262,6 +289,8 @@ export class EffectLayer {
       }
 
       case EventType.CarLeaveTrack: {
+        // Skip track-ramp starburst when cleared by RocketProp (PropUsed already renders blast at car)
+        if (ev.viaProp) break;
         const car = currSnap.cars.find((c) => c.id === ev.car);
         if (car) {
           const pt = mapper.logicToScreen(car.tx, car.ty);
@@ -368,14 +397,16 @@ export class EffectLayer {
     if (this.slotFlashTimer > 0) this.slotFlashTimer = Math.max(0, this.slotFlashTimer - dt);
     if (this.shuffleAnimTimer > 0) this.shuffleAnimTimer = Math.max(0, this.shuffleAnimTimer - dt);
 
-    // Flying fruits track live car position cleanly
+    // Flying fruits track live car position cleanly (unless blasted by prop toward static target)
     this.flyingFruits = this.flyingFruits.filter((f) => {
       f.elapsed += dt;
-      const car = snap.cars.find((c) => c.id === f.targetCarId);
-      if (car && (car.state === 2 || car.state === 4)) {
-        const pt = mapper.logicToScreen(car.tx, car.ty);
-        f.lastTargetX = pt.x;
-        f.lastTargetY = pt.y;
+      if (f.trackLiveCar) {
+        const car = snap.cars.find((c) => c.id === f.targetCarId);
+        if (car && (car.state === 2 || car.state === 4)) {
+          const pt = mapper.logicToScreen(car.tx, car.ty);
+          f.lastTargetX = pt.x;
+          f.lastTargetY = pt.y;
+        }
       }
       return f.elapsed < f.duration;
     });
@@ -468,7 +499,7 @@ export class EffectLayer {
     for (const beam of this.ufoBeams.values()) {
       const car = snap.cars.find((c) => c.id === beam.carId);
       if (!car) continue;
-      const orig = this.exitOrigins.get(car.id) ?? mapper.parkingCarCenter(car);
+      const orig = this.getExitOrigin(car.id) ?? mapper.parkingCarCenter(car);
       const entry = mapper.logicToScreen(-5.4, 3.55);
       const t = Math.min(1, beam.elapsed / beam.duration);
       const x = orig.x + (entry.x - orig.x) * easeOutCubic(t);

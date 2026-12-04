@@ -1,18 +1,21 @@
 #pragma once
 
 #include "FruitModel.h"
+#include "../rule/ISpawnSource.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace farm {
 
 struct BoardCell {
-    CellId                    id           = kInvalidCell;
-    int                       layer        = 0;             // Ring index: 0 (innermost) .. R-1 (outermost)
-    int                       index        = 0;             // Sector index: 0 .. sectors-1
-    CellId                    refillSource = kInvalidCell;  // Adjacent outer cell in same sector
-    std::optional<FruitModel> fruit;
+    CellId                        id           = kInvalidCell;
+    int                           layer        = 0;             // Ring index: 0 (innermost) .. R-1 (outermost)
+    int                           index        = 0;             // Sector index: 0 .. sectors-1
+    CellId                        refillSource = kInvalidCell;  // Adjacent outer cell in same sector
+    std::unique_ptr<ISpawnSource> spawner;                      // Optional Mode-2 arrow spawn pool (owned)
+    std::optional<FruitModel>     fruit;
 
     bool isCollectable(float now) const {
         if (!fruit.has_value()) return false;
@@ -36,7 +39,8 @@ class BoardModel {
 public:
     void clear();
 
-    CellId addCell(int layer, int index, CellId refillSource = kInvalidCell);
+    CellId addCell(int layer, int index, CellId refillSource = kInvalidCell,
+                   std::unique_ptr<ISpawnSource> spawner = nullptr);
     void   setRefillSource(CellId cell, CellId source);
     void   placeFruit(CellId cell, const FruitModel& fruit);
     void   addContact(float s, CellId cell);

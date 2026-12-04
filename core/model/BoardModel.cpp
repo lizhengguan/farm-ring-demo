@@ -16,14 +16,16 @@ void BoardModel::clear() {
     initialFruitCount_ = 0;
 }
 
-CellId BoardModel::addCell(int layer, int index, CellId refillSource) {
+CellId BoardModel::addCell(int layer, int index, CellId refillSource,
+                           std::unique_ptr<ISpawnSource> spawner) {
     CellId id = static_cast<CellId>(cells_.size());
     BoardCell c;
     c.id           = id;
     c.layer        = layer;
     c.index        = index;
     c.refillSource = refillSource;
-    cells_.push_back(c);
+    c.spawner      = std::move(spawner);
+    cells_.push_back(std::move(c));
     dirtyMask_.push_back(0);
     return id;
 }
@@ -86,6 +88,7 @@ int BoardModel::remainingFruits() const {
     int count = 0;
     for (const BoardCell& c : cells_) {
         if (c.fruit.has_value()) ++count;
+        if (c.spawner) count += c.spawner->remaining();
     }
     return count;
 }

@@ -9,17 +9,16 @@ $wasmOutDir = Join-Path $root 'web\public\wasm'
 New-Item -ItemType Directory -Force $buildDir | Out-Null
 New-Item -ItemType Directory -Force $wasmOutDir | Out-Null
 
-# Locate compiler (prefer explicit -ZigExe, then PATH zig, then local scratch Zig)
+# Locate compiler (prefer explicit -ZigExe, then $env:ZIG_EXE, then PATH zig)
+if (-not $ZigExe -and $env:ZIG_EXE) {
+    $ZigExe = $env:ZIG_EXE
+}
 if (-not $ZigExe) {
     $cmd = Get-Command zig -ErrorAction SilentlyContinue
     if ($cmd) { $ZigExe = $cmd.Source }
 }
-if (-not $ZigExe) {
-    $fallback = 'C:\Users\youlaitepc001\.gemini\antigravity\brain\7dc10c3a-7161-45ef-b289-439d980442ff\scratch\zig\zig-x86_64-windows-0.17.1\zig.exe'
-    if (Test-Path $fallback) { $ZigExe = $fallback }
-}
 if (-not $ZigExe -or -not (Test-Path $ZigExe)) {
-    throw "Zig C++17 compiler not found. Pass -ZigExe <path> or install zig / clang++ / g++."
+    throw "Zig C++17 compiler not found. Pass -ZigExe <path>, set ZIG_EXE, install zig (for WASM), or use 'cmake -B build' for native C++17 builds."
 }
 
 $cacheRoot = Join-Path $env:TEMP 'farm-ring-zig-cache'

@@ -1,6 +1,7 @@
 #include "GameWorld.h"
 
 #include "rule/ChainCompactRefill.h"
+#include "rule/ParkingGridSource.h"
 #include "rule/RadialRingRefill.h"
 
 #include <algorithm>
@@ -32,21 +33,25 @@ GameResult StandardRuleChecker::check(const GameWorld& world) const {
 }
 
 GameWorld::GameWorld() {
-    rng_           = std::make_unique<SeededRandom>(20261203ULL);
-    parkingSource_ = std::make_unique<ParkingGridSource>(6, 5, cars_);
+    rng_            = std::make_unique<SeededRandom>(20261203ULL);
+    layout_         = layoutFactory_.create(LayoutType::Circular);
+    dispatchSource_ = std::make_unique<ParkingGridSource>(6, 5, cars_);
+    collectRule_    = std::make_unique<SameColorCollectRule>();
+    loopEndPolicy_  = std::make_unique<GoToSlotLoopEndPolicy>();
+    ruleChecker_    = std::make_unique<StandardRuleChecker>();
     PropRegistry::registerDefaults(propRegistry_);
 
     slotSys_    = std::make_unique<SlotSystem>(slots_, bus_);
     refillSys_  = std::make_unique<RefillSystem>(board_, refillPolicyRaw_, timing_, *rng_, bus_);
-    collectSys_ = std::make_unique<CollectSystem>(board_, collectRule_, *refillSys_, timing_, bus_);
+    collectSys_ = std::make_unique<CollectSystem>(board_, *collectRule_, *refillSys_, timing_, bus_);
     trackSys_   = std::make_unique<TrackSystem>(
-        layout_.track(), board_, cars_, *collectSys_, *slotSys_, loopEndPolicy_, timing_, bus_
+        &layout_->track(), board_, cars_, *collectSys_, *slotSys_, *loopEndPolicy_, timing_, bus_
     );
     dispatchSys_ = std::make_unique<DispatchSystem>(
-        *parkingSource_, cars_, *slotSys_, *trackSys_, timing_, bus_
+        *dispatchSource_, cars_, *slotSys_, *trackSys_, timing_, bus_
     );
     propSys_ = std::make_unique<PropSystem>(propRegistry_, bus_);
-    ruleSys_ = std::make_unique<RuleSystem>(ruleChecker_, bus_);
+    ruleSys_ = std::make_unique<RuleSystem>(*ruleChecker_, bus_);
 
     rebuildRefillPolicy(RefillMode::RadialRingAfterPass);
 }
@@ -85,16 +90,21 @@ void GameWorld::loadLevel(const LevelConfig& cfg) {
     *rng_ = SeededRandom(cfg.seed);
     cars_.clear();
     slots_.reset(cfg.initialSlots, cfg.maxSlots);
-    parkingSource_->reset(cfg.parkingCols, cfg.parkingRows);
+    dispatchSource_->reset(cfg.parkingCols, cfg.parkingRows);
     trackSys_->reset();
     ruleSys_->reset();
 
     rebuildRefillPolicy(cfg.refillMode);
 
-    // Build circular board + fruits
-    layout_.build(cfg.board, board_, nextEntityId_);
+    // Create & build layout polymorphically via LayoutFactory
+    auto createdLayout = layoutFactory_.create(cfg.board.type);
+    if (createdLayout) {
+        layout_ = std::move(createdLayout);
+    }
+    layout_->build(cfg.board, board_, nextEntityId_, *rng_);
+    trackSys_->setTrack(&layout_->track());
 
-    // Populate parking lot cars
+    // Populate dispatch source (parking lot / queue)
     for (const CarSpawnSpec& spec : cfg.cars) {
         CarModel car;
         car.id    = nextEntityId_++;
@@ -114,7 +124,7 @@ void GameWorld::loadLevel(const LevelConfig& cfg) {
         }
         car.state = CarState::Parked;
         cars_.add(car);
-        parkingSource_->addCar(car);
+        dispatchSource_->addCar(car);
     }
 
     propSys_->setInventory(cfg.propUfo, cfg.propRocket, cfg.propShuffle);

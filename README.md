@@ -1,8 +1,8 @@
 # Farm Ring — 环形轨道果蔬挪车收集 Demo（Farm 二测交付工程）
 
-基于 **Farm 一测（v4）** 架构方案实现的 **模式一（环形 Ω 轨道）** 可玩 Demo。
+基于 **Farm 一测架构方案** 实现的 **模式一（环形 Ω 轨道）** 可玩 Demo。
 
-- **纯 C++17 核心逻辑层（`core/`）**：零渲染/零引擎依赖，同时编译为原生 Windows 可执行文件（`farm_tests.exe` 24 项单元测试、`level_validator.exe` 无头关卡守恒与自动求解器）与 **WebAssembly（`web/public/wasm/farm_core.wasm`，116 KB）**。
+- **纯 C++17 核心逻辑层（`core/`）**：零渲染/零引擎依赖，同时编译为原生 Windows 可执行文件（`farm_tests.exe` 29 项单元测试、`level_validator.exe` 无头关卡守恒与自动求解器）与 **WebAssembly（`web/public/wasm/farm_core.wasm`，约 121 KB）**。
 - **MVC 表现与控制层（`web/`）**：TypeScript + HTML5 Canvas 2D 高清 60fps 渲染，**零玩法逻辑冗余**——所有点击输入都以 `ICommand` 下发至 C++17 WASM 执行，View 仅消费 `WorldSnapshot` 与 `EventBus` 事件流。
 - **美术与音效**：完整集成官方 `水果资源.zip`（Ω `路线.png`、9 种 3D 果蔬、240 张 8 方向 3D 车辆贴图）与 `font.zip` 卡通字体；缺失的 3 枚 3D 道具图标与俯视农场背景使用 AI 生图补齐并做透明去底；内置 Web Audio 合成音效与一键 60fps 演示视频录制（`.webm`）。
 
@@ -59,8 +59,8 @@ farm-ring-demo/
 ├─ core/                  # 纯 C++17 核心逻辑层（libfarm_core，零引擎依赖）
 │  ├─ base/               # Types.h, EventBus, IRandom(SeededRandom), TimingConfig
 │  ├─ model/              # FruitModel, BoardModel, CarModel/CarRepository, RoadSlotModel
-│  ├─ layout/             # ITrackPath, OmegaTrackPath, IBoardLayout, CircularLayout
-│  ├─ rule/               # IRefillPolicy(RadialRing / ChainCompact), ParkingGridSource,
+│  ├─ layout/             # ITrackPath, OmegaTrackPath, IBoardLayout, CircularLayout, LayoutFactory
+│  ├─ rule/               # IRefillPolicy(RadialRing / ChainCompact), ISpawnSource, ParkingGridSource,
 │  │                      # ICollectRule, ILoopEndPolicy, IGameRuleChecker
 │  ├─ prop/               # IProp, PropRegistry (UfoProp / RocketProp / ShuffleProp)
 │  ├─ command/            # ICommand (TapCar / TapSlotCar / UseProp / ExpandSlot / Revive)
@@ -68,7 +68,7 @@ farm-ring-demo/
 │  ├─ config/             # LevelConfig, BuiltinLevels (3 个已验可解关卡)
 │  └─ GameWorld.h/.cpp    # Core 唯一门面（固定步长 1/60s + 帧间插值）
 ├─ bridge/                # wasm_bridge.cpp（极薄 C ABI -> farm_core.wasm）
-├─ tests/                 # core_tests.cpp (24 项 C++ 单测) + wasm_smoke.mjs
+├─ tests/                 # core_tests.cpp (29 项 C++ 单测) + wasm_smoke.mjs
 ├─ tools/                 # level_validator.cpp（无头容量守恒 + 自动求解器）
 ├─ web/                   # TypeScript + Vite + Canvas 2D MVC 表现层 + 预构建 dist/
 ├─ scripts/               # build_core.ps1, serve_demo.mjs

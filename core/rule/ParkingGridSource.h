@@ -9,8 +9,8 @@ class ParkingGridSource final : public ICarDispatchSource {
 public:
     ParkingGridSource(int cols, int rows, CarRepository& cars);
 
-    void reset(int cols, int rows);
-    bool addCar(const CarModel& car);
+    void reset(int cols, int rows) override;
+    bool addCar(const CarModel& car) override;
 
     DispatchResult        canDispatch(EntityId carId) const override;
     void                  commitDispatch(EntityId carId) override;
@@ -19,6 +19,7 @@ public:
 
     int cols() const override { return cols_; }
     int rows() const override { return rows_; }
+    int occupiedCellCount() const override;
 
     EntityId cellOccupant(int x, int y) const;
 

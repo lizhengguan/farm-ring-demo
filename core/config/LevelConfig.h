@@ -23,7 +23,7 @@ struct LevelConfig {
     std::string         name        = "Level 1";
     std::string         subtitle    = "";
     uint64_t            seed        = 20261203ULL;
-    CircularBoardConfig board;
+    BoardConfig         board;
     RefillMode          refillMode  = RefillMode::RadialRingAfterPass;
 
     int initialSlots = 5;

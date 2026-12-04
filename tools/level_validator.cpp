@@ -45,7 +45,7 @@ bool validateLevel(int idx) {
     // 1) Color conservation check
     std::map<ColorId, int> fruitCounts;
     int totalFruits = 0;
-    for (const auto& ring : cfg.board.ringsData) {
+    for (const auto& ring : cfg.board.circular.ringsData) {
         for (ColorId c : ring) {
             if (c != kNoColor) {
                 ++fruitCounts[c];
@@ -77,20 +77,15 @@ bool validateLevel(int idx) {
         return false;
     }
 
-    // 2) Verify non-overlapping parking grid placement
+    // 2) Verify non-overlapping parking grid placement via polymorphic ICarDispatchSource
     GameWorld world;
     world.loadLevel(cfg);
-    int gridOccupied = 0;
     int expectedFootprint = 0;
     for (const CarModel& c : world.cars().all()) {
         expectedFootprint += c.w * c.h;
     }
-    const auto& src = static_cast<const ParkingGridSource&>(world.dispatchSource());
-    for (int y = 0; y < src.rows(); ++y) {
-        for (int x = 0; x < src.cols(); ++x) {
-            if (src.cellOccupant(x, y) != kInvalidEntity) ++gridOccupied;
-        }
-    }
+    const ICarDispatchSource& src = world.dispatchSource();
+    int gridOccupied = src.occupiedCellCount();
     if (gridOccupied != expectedFootprint) {
         std::cerr << "  [FAIL] Parking grid overlap/OOB: occupied=" << gridOccupied
                   << " vs expected=" << expectedFootprint << "\n";

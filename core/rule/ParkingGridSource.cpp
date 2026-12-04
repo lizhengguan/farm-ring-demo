@@ -35,6 +35,14 @@ EntityId ParkingGridSource::cellOccupant(int x, int y) const {
     return grid_[static_cast<size_t>(idx(x, y))];
 }
 
+int ParkingGridSource::occupiedCellCount() const {
+    int count = 0;
+    for (EntityId occ : grid_) {
+        if (occ != kInvalidEntity) ++count;
+    }
+    return count;
+}
+
 DispatchResult ParkingGridSource::canDispatch(EntityId carId) const {
     DispatchResult res;
     const CarModel* car = cars_.find(carId);

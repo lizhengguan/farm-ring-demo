@@ -137,6 +137,7 @@ export interface GameEvent {
   slotCap: number;
   propType: PropType;
   blockReason: BlockReason;
+  viaProp: boolean;
   duration: number;
   delay: number;
 }
@@ -144,8 +145,8 @@ export interface GameEvent {
 export interface TrackData {
   length: number;
   isLoop: boolean;
-  arcStartS: number;
-  arcEndS: number;
+  arcStartS?: number;
+  arcEndS?: number;
   points: [number, number][];
 }
 

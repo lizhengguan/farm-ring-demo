@@ -13,18 +13,19 @@ class CircularLayout final : public IBoardLayout {
 public:
     CircularLayout() = default;
 
-    void build(const CircularBoardConfig& cfg, BoardModel& outBoard, EntityId& nextEntityId);
+    void build(const BoardConfig& cfg, BoardModel& outBoard,
+               EntityId& nextEntityId, IRandom& rng) override;
 
     LayoutType        type() const override { return LayoutType::Circular; }
     const ITrackPath& track() const override { return track_; }
-    const OmegaTrackPath& omegaTrack() const { return track_; }
 
     Vec2f cellPosition(CellId id) const override;
     float cellScale(CellId id) const override;
     float cellRotation(CellId id) const override;
+    Vec2f spawnEntryPosition(CellId id) const override { return cellPosition(id); }
 
-    int   rings() const { return cfg_.rings; }
-    int   sectors() const { return cfg_.sectors; }
+    int   rings() const override { return cfg_.rings; }
+    int   sectors() const override { return cfg_.sectors; }
     float sectorAngleDeg(int sector) const;
     const CircularBoardConfig& config() const { return cfg_; }
 

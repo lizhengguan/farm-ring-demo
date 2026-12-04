@@ -23,17 +23,30 @@ struct CircularBoardConfig {
     std::vector<std::vector<ColorId>> ringsData;
 };
 
+// Unified board configuration envelope extensible to Mode 2 (RectBoardConfig).
+struct BoardConfig {
+    LayoutType          type = LayoutType::Circular;
+    CircularBoardConfig circular;
+};
+
 class IBoardLayout {
 public:
     virtual ~IBoardLayout() = default;
 
     virtual LayoutType        type() const = 0;
+    virtual void              build(const BoardConfig& cfg, BoardModel& outBoard,
+                                    EntityId& nextEntityId, IRandom& rng) = 0;
     virtual const ITrackPath& track() const = 0;
 
     // Unified logical pose queries for View (independent of screen pixel resolution)
     virtual Vec2f cellPosition(CellId id) const = 0;
     virtual float cellScale(CellId id) const = 0;
     virtual float cellRotation(CellId id) const = 0;
+    virtual Vec2f spawnEntryPosition(CellId id) const = 0;
+
+    // Optional structural metadata for View / Snapshot (0 when not applicable)
+    virtual int rings() const { return 0; }
+    virtual int sectors() const { return 0; }
 };
 
 } // namespace farm

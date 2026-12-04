@@ -13,16 +13,18 @@ LevelConfig makeLevel1() {
     cfg.subtitle = "阳光果园 · 入门教学";
     cfg.seed     = 20261201ULL;
 
-    cfg.board.rings          = 3;
-    cfg.board.sectors        = 12;
-    cfg.board.innerRx        = 3.22f;
-    cfg.board.innerRy        = 2.92f;
-    cfg.board.ringGapX       = 0.86f;
-    cfg.board.ringGapY       = 0.80f;
-    cfg.board.startAngleDeg  = 164.f;
-    cfg.board.endAngleDeg    = 376.f;
-    cfg.board.outerScaleStep = 0.08f;
-    cfg.board.ringsData = {
+    cfg.board.type = LayoutType::Circular;
+    auto& b = cfg.board.circular;
+    b.rings          = 3;
+    b.sectors        = 12;
+    b.innerRx        = 3.22f;
+    b.innerRy        = 2.92f;
+    b.ringGapX       = 0.86f;
+    b.ringGapY       = 0.80f;
+    b.startAngleDeg  = 164.f;
+    b.endAngleDeg    = 376.f;
+    b.outerScaleStep = 0.08f;
+    b.ringsData = {
         // Ring 0 (innermost): 8 Green(4), 4 Yellow(3)
         {4, 4, 4, 4,  3, 3, 3, 3,  4, 4, 4, 4},
         // Ring 1 (middle):    8 Yellow(3), 4 Red(1)
@@ -61,16 +63,18 @@ LevelConfig makeLevel2() {
     cfg.subtitle = "丰收路口 · 车位博弈";
     cfg.seed     = 20261202ULL;
 
-    cfg.board.rings          = 3;
-    cfg.board.sectors        = 16;
-    cfg.board.innerRx        = 3.24f;
-    cfg.board.innerRy        = 2.94f;
-    cfg.board.ringGapX       = 0.84f;
-    cfg.board.ringGapY       = 0.78f;
-    cfg.board.startAngleDeg  = 162.f;
-    cfg.board.endAngleDeg    = 378.f;
-    cfg.board.outerScaleStep = 0.07f;
-    cfg.board.ringsData = {
+    cfg.board.type = LayoutType::Circular;
+    auto& b = cfg.board.circular;
+    b.rings          = 3;
+    b.sectors        = 16;
+    b.innerRx        = 3.24f;
+    b.innerRy        = 2.94f;
+    b.ringGapX       = 0.84f;
+    b.ringGapY       = 0.78f;
+    b.startAngleDeg  = 162.f;
+    b.endAngleDeg    = 378.f;
+    b.outerScaleStep = 0.07f;
+    b.ringsData = {
         // Ring 0: 8 Green(4), 4 Orange(2), 4 Blue(5)
         {4, 4, 4, 4,  2, 2, 2, 2,  5, 5, 5, 5,  4, 4, 4, 4},
         // Ring 1: 8 Orange(2), 4 Blue(5), 4 Purple(6)
@@ -110,16 +114,18 @@ LevelConfig makeLevel3() {
     cfg.subtitle = "缤纷庄园 · 四环挑战";
     cfg.seed     = 20261203ULL;
 
-    cfg.board.rings          = 4;
-    cfg.board.sectors        = 16;
-    cfg.board.innerRx        = 3.22f;
-    cfg.board.innerRy        = 2.92f;
-    cfg.board.ringGapX       = 0.76f;
-    cfg.board.ringGapY       = 0.70f;
-    cfg.board.startAngleDeg  = 162.f;
-    cfg.board.endAngleDeg    = 378.f;
-    cfg.board.outerScaleStep = 0.055f;
-    cfg.board.ringsData = {
+    cfg.board.type = LayoutType::Circular;
+    auto& b = cfg.board.circular;
+    b.rings          = 4;
+    b.sectors        = 16;
+    b.innerRx        = 3.22f;
+    b.innerRy        = 2.92f;
+    b.ringGapX       = 0.76f;
+    b.ringGapY       = 0.70f;
+    b.startAngleDeg  = 162.f;
+    b.endAngleDeg    = 378.f;
+    b.outerScaleStep = 0.055f;
+    b.ringsData = {
         // Ring 0: Red(1)=4, Orange(2)=4, Yellow(3)=4, Pink(7)=4
         {1, 1, 1, 1,  2, 2, 2, 2,  3, 3, 3, 3,  7, 7, 7, 7},
         // Ring 1: Orange(2)=4, Yellow(3)=4, Blue(5)=4, Red(1)=4

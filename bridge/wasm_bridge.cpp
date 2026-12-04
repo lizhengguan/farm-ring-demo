@@ -122,25 +122,24 @@ FARM_EXPORT int farm_revive() {
 
 FARM_EXPORT const char* farm_get_track_json() {
     ensureWorld();
-    const auto& track = g_world->layout().omegaTrack();
+    const farm::ITrackPath& track = g_world->layout().track();
+    const float             len   = track.length();
+    constexpr int           kSamples = 160;
     g_trackBuf.clear();
     g_trackBuf.reserve(4096);
     g_trackBuf += "{\"length\":";
-    appendFloat(g_trackBuf, track.length());
+    appendFloat(g_trackBuf, len);
     g_trackBuf += ",\"isLoop\":";
     g_trackBuf += (track.isLoop() ? "true" : "false");
-    g_trackBuf += ",\"arcStartS\":";
-    appendFloat(g_trackBuf, track.arcStartS());
-    g_trackBuf += ",\"arcEndS\":";
-    appendFloat(g_trackBuf, track.arcEndS());
     g_trackBuf += ",\"points\":[";
-    const auto& pts = track.sampledPoints();
-    for (size_t i = 0; i < pts.size(); ++i) {
+    for (int i = 0; i <= kSamples; ++i) {
         if (i > 0) g_trackBuf += ',';
+        float       s  = len * (static_cast<float>(i) / static_cast<float>(kSamples));
+        farm::Vec2f pt = track.positionAt(s);
         g_trackBuf += '[';
-        appendFloat(g_trackBuf, pts[i].x);
+        appendFloat(g_trackBuf, pt.x);
         g_trackBuf += ',';
-        appendFloat(g_trackBuf, pts[i].y);
+        appendFloat(g_trackBuf, pt.y);
         g_trackBuf += ']';
     }
     g_trackBuf += "]}";
@@ -290,6 +289,7 @@ FARM_EXPORT const char* farm_poll_events_json() {
         os += ",\"slotCap\":";     appendInt(os, e.slotCap);
         os += ",\"propType\":";    appendInt(os, static_cast<int>(e.propType));
         os += ",\"blockReason\":"; appendInt(os, static_cast<int>(e.blockReason));
+        os += ",\"viaProp\":";     os += (e.viaProp ? "true" : "false");
         os += ",\"duration\":";    appendFloat(os, e.duration);
         os += ",\"delay\":";       appendFloat(os, e.delay);
         os += '}';

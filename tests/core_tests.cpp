@@ -129,10 +129,20 @@ void testAllThreePropsPreserveConservation() {
         GameWorld w;
         w.loadLevel(BuiltinLevels::get(0));
         EntityId blockedGreen4 = w.cars().all().back().id; // Green 4
+        int rocketCollected = 0;
+        int rocketLeave = 0;
+        w.events().subscribe(EventType::FruitCollected, [&](const GameEvent& ev) {
+            if (ev.viaProp && ev.propType == PropType::Rocket) ++rocketCollected;
+        });
+        w.events().subscribe(EventType::CarLeaveTrack, [&](const GameEvent& ev) {
+            if (ev.viaProp && ev.propType == PropType::Rocket) ++rocketLeave;
+        });
         bool ok = w.execute(std::make_unique<UsePropCommand>(PropType::Rocket, PropTarget{blockedGreen4, kInvalidCell}));
         check(ok, "RocketProp blasts target Parked car and its matching fruits");
         check(w.car(blockedGreen4)->state == CarState::Gone, "Rocket target car completes as Gone");
         check(w.board().remainingFruits() == 32, "Rocket removes exact 4 matching fruits (36 -> 32)");
+        check(rocketCollected == 4 && rocketLeave == 1,
+              "Rocket events carry viaProp=true so View avoids fake track-ramp FX");
     }
 
     // 3) Shuffle redistributes colors among equal-capacity parked cars with seeded determinism
@@ -155,9 +165,10 @@ void testDeadlockAndRevive() {
     // Construct a minimal 1-slot deadlock scenario: inner ring is all Red(1), car is Blue(5)
     LevelConfig cfg;
     cfg.id = 99;
-    cfg.board.rings = 1;
-    cfg.board.sectors = 4;
-    cfg.board.ringsData = {{1, 1, 1, 1}};
+    cfg.board.type = LayoutType::Circular;
+    cfg.board.circular.rings = 1;
+    cfg.board.circular.sectors = 4;
+    cfg.board.circular.ringsData = {{1, 1, 1, 1}};
     cfg.initialSlots = 1;
     cfg.maxSlots     = 2;
     cfg.parkingCols  = 4;
@@ -172,13 +183,23 @@ void testDeadlockAndRevive() {
     EntityId blueId = w.cars().all()[0].id;
     EntityId redId  = w.cars().all()[1].id;
 
+    bool sawDockingProtected = false;
+    w.events().subscribe(EventType::CarToSlot, [&](const GameEvent&) {
+        // Right when CarToSlot fires, the car begins its toSlotTime docking animation;
+        // RuleSystem must NOT trigger LevelFail prematurely before docking completes.
+        if (w.hasActiveTransit() && w.result() == GameResult::Playing) {
+            sawDockingProtected = true;
+        }
+    });
+
     w.execute(std::make_unique<TapCarCommand>(blueId));
     // While in transit, must NOT fail prematurely
     w.update(0.2f);
     check(w.result() == GameResult::Playing, "Anti-false-positive: never Fail while car is in transit");
 
-    // Finish pass -> Blue parks in the only slot -> no matching inner color -> Fail!
-    runSeconds(w, 4.0f);
+    // Finish pass + toSlotTime docking -> no matching inner color -> Fail!
+    runSeconds(w, 4.5f);
+    check(sawDockingProtected, "Anti-false-positive: never Fail while InSlot docking animation is running");
     check(w.result() == GameResult::Fail, "Full slots with zero collectable match triggers LevelFail");
 
     // Revive expands slot -> Playing -> dispatch Red -> Win!
@@ -187,8 +208,28 @@ void testDeadlockAndRevive() {
           "ReviveCommand expands slot capacity and resumes Playing");
 
     w.execute(std::make_unique<TapCarCommand>(redId));
-    runSeconds(w, 4.0f);
+    runSeconds(w, 4.5f);
     check(w.result() == GameResult::Win, "Clearing all fruits triggers LevelWin");
+}
+
+void testPolymorphicExtensionPoints() {
+    // Verify ISpawnSource ownership & remainingFruits() accounting (Mode 2 readiness)
+    BoardModel board;
+    auto spawner = std::make_unique<SequenceSpawnSource>(std::vector<ColorId>{1, 2, 3});
+    CellId cid = board.addCell(0, 0, kInvalidCell, std::move(spawner));
+    board.placeFruit(cid, FruitModel{10, 1, FruitState::Ready, 0.f});
+    board.finalize(10.f, false, 1);
+    check(board.remainingFruits() == 4, "BoardModel::remainingFruits counts board fruit + ISpawnSource pool");
+
+    // Verify GameWorld exposes polymorphic IBoardLayout & ICarDispatchSource
+    GameWorld w;
+    w.loadLevel(BuiltinLevels::get(0));
+    const IBoardLayout& layout = w.layout();
+    const ICarDispatchSource& dispatch = w.dispatchSource();
+    check(layout.type() == LayoutType::Circular && layout.rings() == 3 && layout.sectors() == 12,
+          "GameWorld exposes polymorphic IBoardLayout built via LayoutFactory");
+    check(dispatch.occupiedCellCount() == 15,
+          "GameWorld exposes polymorphic ICarDispatchSource occupancy query");
 }
 
 } // namespace
@@ -200,6 +241,7 @@ int main() {
     testChainCompactImmediateHotSwap();
     testAllThreePropsPreserveConservation();
     testDeadlockAndRevive();
+    testPolymorphicExtensionPoints();
 
     std::cout << "Passed: " << g_passed << ", Failed: " << g_failed << "\n";
     return g_failed == 0 ? 0 : 1;

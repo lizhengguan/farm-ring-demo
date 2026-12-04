@@ -18,12 +18,13 @@ namespace farm {
 // and coordinates full-load exits and waiting-slot parking.
 class TrackSystem {
 public:
-    TrackSystem(const ITrackPath& path, BoardModel& board, CarRepository& cars,
+    TrackSystem(const ITrackPath* path, BoardModel& board, CarRepository& cars,
                 CollectSystem& collect, SlotSystem& slots, const ILoopEndPolicy& loopEnd,
                 const TimingConfig& timing, EventBus& bus)
         : path_(path), board_(board), cars_(cars), collect_(collect), slots_(slots),
           loopEnd_(loopEnd), timing_(timing), bus_(bus) {}
 
+    void setTrack(const ITrackPath* path) { path_ = path; }
     void reset();
     void enqueueExiting(EntityId carId, float duration);
     void enterTrackNow(EntityId carId);
@@ -38,7 +39,7 @@ private:
     void  advanceOnTrack(CarModel& car, size_t idx, float dt, float now);
     void  flushRemoved();
 
-    const ITrackPath&                path_;
+    const ITrackPath*                path_ = nullptr;
     BoardModel&                      board_;
     CarRepository&                   cars_;
     CollectSystem&                   collect_;

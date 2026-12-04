@@ -249,10 +249,19 @@ export class GameCanvasView {
   }
 
   private drawTrackCars(ctx: CanvasRenderingContext2D, snap: WorldSnapshot): void {
-    // Draw ExitingLot, OnTrack, and Leaving cars in Y-sorted order so perspective looks clean
+    // Draw ExitingLot, OnTrack, Leaving, and docking-to-slot (InSlot with phase < 1) cars
     const active = snap.cars
-      .filter((c) => c.state === CarState.ExitingLot || c.state === CarState.OnTrack || c.state === CarState.Leaving)
+      .filter(
+        (c) =>
+          c.state === CarState.ExitingLot ||
+          c.state === CarState.OnTrack ||
+          c.state === CarState.Leaving ||
+          (c.state === CarState.InSlot && c.phase < 0.99)
+      )
       .sort((a, b) => a.ty - b.ty);
+
+    const entry = this.mapper.logicToScreen(-5.4, 3.55);
+    const exitEnd = this.mapper.logicToScreen(5.4, 3.55);
 
     for (const car of active) {
       let x = 0;
@@ -262,22 +271,64 @@ export class GameCanvasView {
       let alpha = 1;
 
       if (car.state === CarState.ExitingLot) {
-        const origin = this.effects.getExitOrigin(car.id) ?? this.mapper.parkingCarCenter(car);
-        const entry = this.mapper.logicToScreen(-5.4, 3.55);
+        const info = this.effects.getExitOriginInfo(car.id);
+        const origin = info?.pt ?? this.mapper.parkingCarCenter(car);
         const t = easeOutCubic(car.phase);
-        x = origin.x + (entry.x - origin.x) * t;
-        y = origin.y + (entry.y - origin.y) * t - (car.ufo ? Math.sin(car.phase * Math.PI) * 58 : Math.sin(car.phase * Math.PI) * 14);
-        heading = Math.atan2(entry.y - origin.y, entry.x - origin.x);
-        scale = car.ufo ? 1 + Math.sin(car.phase * Math.PI) * 0.16 : 0.96 + 0.04 * t;
+
+        if (car.ufo) {
+          // UFO tractor-beam high arc lift
+          x = origin.x + (entry.x - origin.x) * t;
+          y = origin.y + (entry.y - origin.y) * t - Math.sin(car.phase * Math.PI) * 58;
+          heading = car.phase >= 0.95 ? -0.52 : Math.atan2(entry.y - origin.y, entry.x - origin.x);
+          scale = 1 + Math.sin(car.phase * Math.PI) * 0.16;
+        } else {
+          // Smooth quadratic Bezier pull-out: first glides along vehicle's own arrow dir,
+          // then curves cleanly onto the left diagonal entry ramp.
+          const dir = info?.dir ?? car.dir;
+          const pullDist = info?.fromSlot ? this.mapper.unitPx * 1.1 : this.mapper.parkingCellSize * 1.65;
+          let ctrlX = origin.x;
+          let ctrlY = origin.y;
+          if (info?.fromSlot) {
+            ctrlX = (origin.x + entry.x) * 0.5 - 24;
+            ctrlY = Math.min(origin.y, entry.y) - 24;
+          } else if (dir === Dir.Up) {
+            ctrlY -= pullDist;
+          } else if (dir === Dir.Down) {
+            ctrlY += pullDist;
+          } else if (dir === Dir.Left) {
+            ctrlX -= pullDist;
+          } else {
+            ctrlX += pullDist;
+          }
+
+          const u = 1 - t;
+          x = u * u * origin.x + 2 * u * t * ctrlX + t * t * entry.x;
+          y = u * u * origin.y + 2 * u * t * ctrlY + t * t * entry.y;
+          const dx = 2 * u * (ctrlX - origin.x) + 2 * t * (entry.x - ctrlX);
+          const dy = 2 * u * (ctrlY - origin.y) + 2 * t * (entry.y - ctrlY);
+          // Align cleanly with entry ramp heading (-0.52 rad) when approaching or waiting at entry
+          heading = car.phase >= 0.94 ? -0.52 : Math.atan2(dy, dx);
+          scale = 0.94 + 0.06 * t;
+        }
       } else if (car.state === CarState.OnTrack) {
         const pt = this.mapper.logicToScreen(car.tx, car.ty);
         x = pt.x;
         y = pt.y;
+      } else if (car.state === CarState.InSlot) {
+        // Smooth docking flight from right exit ramp into target waiting slot well
+        const dst = this.mapper.slotCenter(Math.max(0, car.slot));
+        const t = easeOutCubic(car.phase);
+        x = exitEnd.x + (dst.x - exitEnd.x) * t;
+        y = exitEnd.y + (dst.y - exitEnd.y) * t - Math.sin(car.phase * Math.PI) * 24;
+        heading = t > 0.72 ? -Math.PI * 0.5 : Math.atan2(dst.y - exitEnd.y, dst.x - exitEnd.x);
+        scale = 1 - 0.16 * t;
       } else if (car.state === CarState.Leaving) {
+        // Stay strictly on C++ track centerline (TrackSystem glides s forward at 1.45x)
+        // with a celebratory pop & clean fadeout — zero off-track lateral drift!
         const pt = this.mapper.logicToScreen(car.tx, car.ty);
-        x = pt.x + car.phase * 28;
-        y = pt.y + car.phase * 14;
-        scale = 1 + car.phase * 0.12;
+        x = pt.x;
+        y = pt.y - Math.sin(car.phase * Math.PI) * 10;
+        scale = 1 + car.phase * 0.14;
         alpha = Math.max(0, 1 - Math.max(0, (car.phase - 0.35) / 0.65));
       }
 
@@ -376,9 +427,10 @@ export class GameCanvasView {
       const sr = this.mapper.slotRects[i];
       const carId = snap.slots[i] ?? 0;
       const car = carId > 0 ? snap.cars.find((c) => c.id === carId) : undefined;
-      const isWaiting = car && car.state === CarState.InSlot;
+      const isDocking = Boolean(car && car.state === CarState.InSlot && car.phase < 0.99);
+      const isWaiting = Boolean(car && car.state === CarState.InSlot && car.phase >= 0.99);
       const isRocketTarget = armedProp === PropType.Rocket && isWaiting;
-      const isMatchReady = isWaiting && car.canGo;
+      const isMatchReady = isWaiting && Boolean(car?.canGo);
 
       // Slot well
       ctx.fillStyle = isWaiting ? '#fffdf8' : 'rgba(143, 123, 91, 0.26)';
@@ -388,6 +440,11 @@ export class GameCanvasView {
       if (isRocketTarget) {
         ctx.lineWidth = 2.6;
         ctx.strokeStyle = `rgba(255, 96, 42, ${0.65 + 0.35 * pulse})`;
+        ctx.stroke();
+      } else if (isDocking) {
+        // Soft warm ring showing where the incoming vehicle is docking
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = `rgba(255, 193, 7, ${0.55 + 0.45 * pulse})`;
         ctx.stroke();
       } else if (isMatchReady) {
         // Pulsing green ring signals "inner ring has matching fruits -> click to relaunch!"
@@ -400,7 +457,7 @@ export class GameCanvasView {
         ctx.stroke();
       }
 
-      if (isWaiting) {
+      if (isWaiting && car) {
         const img = this.skin.carImageByDir(car.color, car.size, Dir.Up);
         const cx = sr.x + sr.w * 0.5;
         const cy = sr.y + sr.h * 0.52;

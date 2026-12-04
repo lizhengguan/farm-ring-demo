@@ -39,6 +39,7 @@ struct GameEvent {
     int         slotCap     = 0;
     PropType    propType    = PropType::Ufo;
     BlockReason blockReason = BlockReason::None;
+    bool        viaProp     = false;          // True when triggered by a prop (e.g. Rocket) rather than track pass
     float       duration    = 0.f;            // Synchronized visual duration from TimingConfig
     float       delay       = 0.f;            // Visual stagger delay (e.g. ringDepth * stagger)
 };

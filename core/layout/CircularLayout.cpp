@@ -17,8 +17,9 @@ float CircularLayout::sectorAngleDeg(int sector) const {
     return cfg_.startAngleDeg + (cfg_.endAngleDeg - cfg_.startAngleDeg) * t;
 }
 
-void CircularLayout::build(const CircularBoardConfig& cfg, BoardModel& outBoard, EntityId& nextEntityId) {
-    cfg_ = cfg;
+void CircularLayout::build(const BoardConfig& boardCfg, BoardModel& outBoard,
+                           EntityId& nextEntityId, IRandom& /*rng*/) {
+    cfg_ = boardCfg.circular;
     outBoard.clear();
     cellPositions_.clear();
     cellScales_.clear();

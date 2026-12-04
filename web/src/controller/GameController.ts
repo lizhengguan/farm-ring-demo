@@ -188,7 +188,7 @@ export class GameController {
             this.showToast('飞碟道具请选择下方停车场的车辆');
             return;
           }
-          this.effects.recordExitOrigin(car.id, m.slotCenter(i));
+          this.effects.recordExitOrigin(car.id, m.slotCenter(i), true, car.dir);
           this.core.tapSlot(i);
           this.snap = this.core.getSnapshot();
           this.processEvents(this.core.pollEvents(), prevSnap);
@@ -204,7 +204,7 @@ export class GameController {
         return;
       }
       const car = this.snap.cars.find((c) => c.id === hitParkedCarId);
-      if (car) this.effects.recordExitOrigin(car.id, m.parkingCarCenter(car));
+      if (car) this.effects.recordExitOrigin(car.id, m.parkingCarCenter(car), false, car.dir);
       this.core.tapCar(hitParkedCarId);
       this.snap = this.core.getSnapshot();
       this.processEvents(this.core.pollEvents(), prevSnap);
