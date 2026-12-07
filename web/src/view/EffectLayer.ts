@@ -500,7 +500,7 @@ export class EffectLayer {
       const car = snap.cars.find((c) => c.id === beam.carId);
       if (!car) continue;
       const orig = this.getExitOrigin(car.id) ?? mapper.parkingCarCenter(car);
-      const entry = mapper.logicToScreen(-5.4, 3.55);
+      const entry = mapper.trackEntryPoint();
       const t = Math.min(1, beam.elapsed / beam.duration);
       const x = orig.x + (entry.x - orig.x) * easeOutCubic(t);
       const y = orig.y + (entry.y - orig.y) * easeOutCubic(t) - Math.sin(t * Math.PI) * 58;

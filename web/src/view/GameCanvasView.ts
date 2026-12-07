@@ -260,8 +260,8 @@ export class GameCanvasView {
       )
       .sort((a, b) => a.ty - b.ty);
 
-    const entry = this.mapper.logicToScreen(-5.4, 3.55);
-    const exitEnd = this.mapper.logicToScreen(5.4, 3.55);
+    const entry = this.mapper.trackEntryPoint();
+    const exitEnd = this.mapper.trackExitPoint();
 
     for (const car of active) {
       let x = 0;

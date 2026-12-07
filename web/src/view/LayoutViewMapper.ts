@@ -1,4 +1,4 @@
-import { CarSnapshot, WorldSnapshot } from '../core-bridge/WasmCoreClient';
+import { CarSnapshot, TrackData, WorldSnapshot } from '../core-bridge/WasmCoreClient';
 
 export interface Rect {
   x: number;
@@ -39,6 +39,8 @@ export class LayoutViewMapper {
   parkingCellSize = 42;
   parkingOriginX = 0;
   parkingOriginY = 0;
+  private entryLogic: Point = { x: -5.4, y: 3.55 };
+  private exitLogic: Point = { x: 5.4, y: 3.55 };
 
   update(canvasWidth: number, canvasHeight: number, snap: WorldSnapshot): void {
     this.width = canvasWidth;
@@ -145,6 +147,23 @@ export class LayoutViewMapper {
       x: this.originX + lx * this.unitPx,
       y: this.originY + ly * this.unitPx
     };
+  }
+
+  setTrack(track: TrackData): void {
+    if (track.points.length >= 2) {
+      const first = track.points[0];
+      const last = track.points[track.points.length - 1];
+      this.entryLogic = { x: first[0], y: first[1] };
+      this.exitLogic = { x: last[0], y: last[1] };
+    }
+  }
+
+  trackEntryPoint(): Point {
+    return this.logicToScreen(this.entryLogic.x, this.entryLogic.y);
+  }
+
+  trackExitPoint(): Point {
+    return this.logicToScreen(this.exitLogic.x, this.exitLogic.y);
   }
 
   fruitBasePx(sectors: number): number {

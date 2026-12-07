@@ -14,7 +14,7 @@ import { GameCanvasView } from '../view/GameCanvasView';
 import { ISkinProvider } from '../view/ISkinProvider';
 
 // Controller layer (MVC): converts View touch/click inputs into C++ WASM Commands,
-// manages the single authoritative gameplayTimeScale (1x / 2x), level flow modals, and demo recording.
+// manages the single authoritative gameplayTimeScale (1x / 2x) and level flow modals.
 export class GameController {
   private currentLevelIdx = 0;
   private snap!: WorldSnapshot;
@@ -24,10 +24,6 @@ export class GameController {
   private lastRafMs = 0;
   private toastTimeout: number | null = null;
   private modalShownResult: GameResult = GameResult.Playing;
-
-  // Built-in 60fps Canvas video recorder for easy Farm二测 deliverable recording
-  private mediaRecorder: MediaRecorder | null = null;
-  private recordedChunks: BlobPart[] = [];
 
   constructor(
     private core: WasmCoreClient,
@@ -57,6 +53,7 @@ export class GameController {
     if (sel) this.core.setRefillMode(Number(sel.value));
 
     this.snap = this.core.getSnapshot();
+    this.view.mapper.setTrack(this.core.getTrack());
     const colors = new Set<number>([0]);
     for (const c of this.snap.cells) if (c.fruit) colors.add(c.fruit.color);
     for (const car of this.snap.cars) colors.add(car.color);
@@ -343,44 +340,6 @@ export class GameController {
     this.toastTimeout = window.setTimeout(() => el.classList.add('hidden'), 1800);
   }
 
-  private toggleRecording(): void {
-    const btn = document.getElementById('btn-record')!;
-    if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
-      this.mediaRecorder.stop();
-      btn.classList.remove('recording');
-      btn.textContent = '● 录屏';
-      return;
-    }
-
-    if (typeof MediaRecorder === 'undefined' || !this.canvas.captureStream) {
-      this.showToast('当前浏览器不支持 Canvas 录屏');
-      return;
-    }
-    const stream = this.canvas.captureStream(60);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9'
-      : 'video/webm';
-    this.recordedChunks = [];
-    this.mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
-    this.mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) this.recordedChunks.push(e.data);
-    };
-    this.mediaRecorder.onstop = () => {
-      const blob = new Blob(this.recordedChunks, { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `farm_ring_demo_level${this.snap.levelId}.webm`;
-      a.click();
-      URL.revokeObjectURL(url);
-      this.showToast('运行视频已导出 (.webm)');
-    };
-    this.mediaRecorder.start();
-    btn.classList.add('recording');
-    btn.textContent = '■ 停止';
-    this.showToast('开始录制 60fps 运行视频...');
-  }
-
   private bindUi(): void {
     this.canvas.addEventListener('pointermove', (e) => this.handleCanvasPointer(e.clientX, e.clientY, false));
     this.canvas.addEventListener('pointerleave', () => { this.hoveredCarId = 0; });
@@ -444,7 +403,5 @@ export class GameController {
       const names = ['按圈层轮末(原文)', '逐扇区轮末', '逐扇区即时'];
       this.showToast(`已热切换补位策略: ${names[mode] ?? ''}`);
     });
-
-    document.getElementById('btn-record')!.addEventListener('click', () => this.toggleRecording());
   }
 }
