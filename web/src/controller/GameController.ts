@@ -400,7 +400,7 @@ export class GameController {
     document.getElementById('sel-refill')!.addEventListener('change', (e) => {
       const mode = Number((e.target as HTMLSelectElement).value);
       this.core.setRefillMode(mode);
-      const names = ['按圈层轮末(原文)', '逐扇区轮末', '逐扇区即时'];
+      const names = ['按圈层轮末', '逐扇区轮末', '逐扇区即时'];
       this.showToast(`已热切换补位策略: ${names[mode] ?? ''}`);
     });
   }
